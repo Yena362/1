@@ -49,6 +49,10 @@ export function useRehearsal(scene: Scene) {
 
         setScript((prev) => {
           const added: ScriptEntry[] = [];
+          // 위험 신호로 멈춘 턴은 배역의 대사가 아니라 안내 블록으로 놓는다.
+          if (data.safety) {
+            return [...prev, { id: nextId(), kind: "safety", text: data.line }];
+          }
           if (data.direction) {
             added.push({ id: nextId(), kind: "direction", text: data.direction });
           }

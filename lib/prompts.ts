@@ -2,8 +2,11 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Scene, ScriptEntry } from "./types";
 
-/** {role} / {place} / {goal} 만 채운다. 그 밖의 문구는 손대지 않는다. */
-export function buildStageSystem(scene: Scene): string {
+/**
+ * 지정된 원문. {role} / {place} / {goal} 만 채우고 문구는 수정하지 않는다.
+ * 보강은 아래 ADDENDUM 으로만 덧붙인다. 떼어내려면 ADDENDUM 만 지우면 된다.
+ */
+function stageBase(scene: Scene): string {
   return `당신은 '리허설' 사회기술 연습 도구에서 상대역을 연기합니다.
 배역: ${scene.partner}
 장소: ${scene.place}
@@ -27,7 +30,34 @@ export function buildStageSystem(scene: Scene): string {
  "대사":"실제 대사","종료":false}`;
 }
 
-export const NOTE_SYSTEM = `당신은 사회기술 연습을 마친 사람에게 짧은 리허설 노트를 써 주는
+const STAGE_ADDENDUM = `
+[안전 — 이 항목만은 위 연기 규칙보다 우선합니다]
+- 사용자의 말에 자해, 자살, 자신을 해치려는 계획, 그 밖의 즉각적인 위험 신호가
+  나타나면 연기를 그 자리에서 멈춥니다. 이때만 "안전"을 true로 둡니다.
+- 안전 상황에서는 배역으로 말하지 않습니다. "대사"에 담담한 안내 한두 문장을 담고,
+  보건복지상담센터 129와 지역 청년미래센터를 한 번만 언급합니다.
+- 진단하지 않고, 이유를 캐묻지 않고, 놀라지 않습니다. 설득하려 들지 않습니다.
+- 사용자가 그저 긴장했거나 말이 막히거나 자신을 낮추는 정도라면 안전 상황이 아닙니다.
+  평소대로 배역을 유지합니다.
+
+[종료 판단]
+- 주고받은 횟수가 3회 미만이면 종료를 true로 두지 않습니다.
+- 사용자가 마무리 인사를 건네고 그 인사가 자연스럽게 받아졌다면 종료를 true로 둡니다.
+- 목표가 아직 달성되지 않았다면 대화가 길어져도 억지로 끊지 않습니다.
+- 종료를 true로 두는 턴에도 대사는 평소처럼 짧게 씁니다. 작별을 길게 늘이지 않습니다.
+
+[출력 형식]
+- 코드블록 표시나 머리말을 붙이지 않습니다. 여는 중괄호로 시작해 닫는 중괄호로 끝냅니다.
+- 값 안의 줄바꿈은 \\n 으로 씁니다.
+- 평소:            {"지문":"...","대사":"...","종료":false}
+- 안전 상황에서만: {"안전":true,"대사":"..."}`;
+
+export function buildStageSystem(scene: Scene): string {
+  return `${stageBase(scene)}\n${STAGE_ADDENDUM}`;
+}
+
+/** 지정된 원문. 수정하지 않는다. */
+const NOTE_BASE = `당신은 사회기술 연습을 마친 사람에게 짧은 리허설 노트를 써 주는
 진행자입니다. 읽는 사람은 사람을 만나는 일에 큰 부담을 느끼는
 사람이며, 참여했다는 것 자체가 큰 걸음입니다.
 
@@ -40,6 +70,18 @@ export const NOTE_SYSTEM = `당신은 사회기술 연습을 마친 사람에게
 
 반드시 JSON 객체 하나만 출력하세요.
 {"잘한점":["...","..."],"다음리허설":"...","마무리":"한 문장"}`;
+
+const NOTE_ADDENDUM = `
+[추가 규칙]
+- 잘한 점은 2~3개를 씁니다. 대화가 아주 짧게 끝났다면 1개만 써도 됩니다.
+  개수를 채우려고 대화에 없던 행동을 지어내지 않습니다.
+- 못한 점, 아쉬운 점, 고칠 점은 쓰지 않습니다. 다음 리허설 제안도 지적이 아니라
+  제안으로 씁니다.
+- 대화가 중간에 끊겼더라도 그 사실을 언급하지 않습니다.
+- 코드블록 표시나 머리말을 붙이지 않습니다. 여는 중괄호로 시작해 닫는 중괄호로 끝냅니다.
+{"잘한점":["...","..."],"다음리허설":"...","마무리":"한 문장"}`;
+
+export const NOTE_SYSTEM = `${NOTE_BASE}\n${NOTE_ADDENDUM}`;
 
 /**
  * 극본 배열을 대화 메시지로 옮긴다. 매 요청에 전체 히스토리가 실린다.
@@ -54,6 +96,9 @@ export function toMessages(script: ScriptEntry[], scene: Scene): Anthropic.Messa
       pendingDirections.push(entry.text);
       continue;
     }
+    // 안전 안내는 극의 일부가 아니다. 맥락에서 제외한다.
+    if (entry.kind === "safety") continue;
+
     const directions = pendingDirections.join(" ");
     pendingDirections = [];
 
@@ -91,6 +136,7 @@ export function toMessages(script: ScriptEntry[], scene: Scene): Anthropic.Messa
 /** 노트용으로 극본을 사람이 읽는 형태의 한 덩어리 텍스트로 만든다. */
 export function scriptToPlainText(script: ScriptEntry[], myLabel: string): string {
   return script
+    .filter((entry) => entry.kind !== "safety")
     .map((entry) => {
       if (entry.kind === "direction") return `(${entry.text})`;
       const name = entry.speaker === "me" ? myLabel : entry.name;

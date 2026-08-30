@@ -7,7 +7,7 @@ import type { RehearseRequest, RehearseResponse, ScriptEntry } from "@/lib/types
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type ModelTurn = { 지문?: unknown; 대사?: unknown; 종료?: unknown };
+type ModelTurn = { 지문?: unknown; 대사?: unknown; 종료?: unknown; 안전?: unknown };
 
 /** 대사가 비어 있으면 실패로 본다. 지문과 종료는 없어도 채워 넣는다. */
 function shapeTurn(value: unknown): RehearseResponse | null {
@@ -16,6 +16,11 @@ function shapeTurn(value: unknown): RehearseResponse | null {
 
   const line = typeof turn.대사 === "string" ? turn.대사.trim() : "";
   if (!line) return null;
+
+  // 안전 턴은 배역의 말이 아니다. 지문 없이 안내만 내보내고 장면은 닫지 않는다.
+  if (turn.안전 === true) {
+    return { line, ended: false, safety: true };
+  }
 
   const rawDirection = typeof turn.지문 === "string" ? turn.지문.trim() : "";
   const direction = rawDirection ? rawDirection.replace(/^\(|\)$/g, "").trim() : undefined;

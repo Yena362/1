@@ -21,7 +21,8 @@ export type Scene = {
 
 export type ScriptEntry =
   | { id: string; kind: "direction"; text: string }
-  | { id: string; kind: "line"; speaker: "me" | "partner"; name: string; text: string };
+  | { id: string; kind: "line"; speaker: "me" | "partner"; name: string; text: string }
+  | { id: string; kind: "safety"; text: string };
 
 export type RehearseRequest = {
   sceneId: string;
@@ -33,6 +34,8 @@ export type RehearseResponse = {
   line: string;
   /** 모델이 목표 달성으로 판단해 장면을 닫았다. */
   ended: boolean;
+  /** 위험 신호로 연기를 멈춘 턴. 극본이 아니라 안내로 렌더링한다. */
+  safety?: boolean;
 };
 
 export type NoteRequest = {
