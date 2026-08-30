@@ -13,9 +13,9 @@ const config: Config = {
         ink: "#FFFFFF",
         ink2: "rgba(235,235,245,0.60)",
         ink3: "rgba(235,235,245,0.30)",
-        direction: "rgba(235,235,245,0.45)",
         amber: "#FFB340",
         grn: "#30D158",
+        red: "#FF453A",
       },
       fontFamily: {
         sans: [
@@ -43,7 +43,6 @@ const config: Config = {
       },
       boxShadow: {
         card: "0 1px 3px rgba(0,0,0,0.4)",
-        ghost: "0 0 24px rgba(255,179,64,0.5)",
       },
       spacing: {
         section: "32px",

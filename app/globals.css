@@ -44,36 +44,6 @@ body {
   animation: sheet-up 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* 고스트 라이트: 6초 주기의 아주 미세한 밝기 변화 */
-@keyframes ghost-light {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.ghost-light {
-  animation: ghost-light 6s ease-in-out infinite;
-}
-
-/* 대기 표시. 재촉으로 읽히지 않도록 느리게. */
-@keyframes waiting-fade {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-
-.waiting-mark {
-  animation: waiting-fade 2.4s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
