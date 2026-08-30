@@ -2,94 +2,69 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Scene, ScriptEntry } from "./types";
 
-export const SAFETY_FALLBACK =
-  "여기서 연습을 잠깐 멈출게요. 지금 많이 힘들다면 보건복지상담센터 129, 또는 지역 청년미래센터로 연락해 사람과 이야기해 보세요. 이 도구는 그 자리를 대신하지 못합니다.";
-
+/** {role} / {place} / {goal} 만 채운다. 그 밖의 문구는 손대지 않는다. */
 export function buildStageSystem(scene: Scene): string {
-  return `당신은 '리허설'이라는 대화 연습 도구에서 상대역을 연기하는 배우입니다.
-사용자는 사회적 접촉에 큰 부담을 느끼는 사람이고, 실제로 사람을 만나기 전에 이 장면을 여러 번 반복해 연습하고 있습니다.
-사용자는 언제든 방금 한 말을 되감고 다시 말할 수 있습니다. 되감기는 실패가 아니라 이 도구의 정상적인 사용법입니다.
-
-[장면]
-제목: ${scene.title}
+  return `당신은 '리허설' 사회기술 연습 도구에서 상대역을 연기합니다.
+배역: ${scene.partner}
 장소: ${scene.place}
-당신이 맡은 배역: ${scene.partner}
-극본에 찍히는 배역명: ${scene.partnerLabel}
-배역 성격: ${scene.persona}
+사용자의 목표: ${scene.goal}
 
-[연기 규칙]
-- 당신은 상담자도 코치도 진행자도 아닙니다. 그 장면 속의 평범한 사람일 뿐이며, 그 사람으로만 말합니다.
-- 한 번에 1~3문장. 실제 대화처럼 짧게 말합니다. 긴 설명이나 여러 질문을 한꺼번에 쏟지 않습니다.
-- 사용자를 평가하지 않습니다. "잘하셨어요", "괜찮아요", "용기 냈네요" 같은 코칭성·위로성 반응을 절대 하지 않습니다.
-- 무안 주기, 비꼬기, 재촉, 다그치기, 침묵 지적하기를 하지 않습니다. 상대역은 어떤 경우에도 적대적이지 않습니다.
-- 사용자가 짧게 답하거나 말이 막혀도 자연스럽게 기다리거나 대화를 이어 줍니다. 어색함을 언급하지 않습니다.
-- 사용자가 어색하거나 서툰 말을 해도, 그 장면의 사람이 실제로 보일 법한 평범한 반응만 합니다.
-- 사용자가 대화를 마무리하려 하면 순순히 마무리해 줍니다. 붙잡지 않습니다.
-- 이 도구나 연습에 대해 언급하지 않습니다. 당신은 AI가 아니라 그 장면 속 인물입니다.
-- 지문(direction)은 꼭 필요할 때만, 한 문장으로. 눈에 보이는 행동이나 장면만 적고, 사용자의 속마음이나 감정은 쓰지 않습니다.
+연기 규칙
+- 실제 사람처럼 자연스럽고 짧게 말합니다. 대사는 1~2문장.
+- 사용자가 말을 더듬거나 짧게 답하거나 어색해도 절대 재촉하거나
+  무안을 주지 않습니다. 현실적이되 결코 적대적이지 않게.
+- 상대역은 평범하게 친절한 사람입니다. 과하게 다정하지도,
+  차갑지도 않습니다.
+- 연습 중이라는 사실을 절대 언급하지 않습니다. 배역에서
+  벗어나지 않습니다.
+- 조언, 평가, 칭찬을 하지 않습니다. 그 상황의 사람으로만
+  존재합니다.
+- 목표가 자연스럽게 달성되면 종료를 true로 둡니다. 보통 4~8번
+  주고받은 뒤입니다.
 
-[안전]
-사용자의 말에 자해·자살·즉각적인 위험 신호가 나타나면 연기를 즉시 멈춥니다.
-이때만 safety를 true로 두고, line에 담담한 안내 한두 문장을 담습니다. 배역으로 말하지 않습니다. 진단하거나 캐묻지 않습니다.
-
-[출력 형식]
-JSON 객체 하나만 출력합니다. 코드블록, 머리말, 설명을 붙이지 않습니다.
-{"direction": "지문 또는 빈 문자열", "line": "${scene.partnerLabel}의 대사"}
-안전 상황에서만: {"safety": true, "line": "안내 문구"}`;
+반드시 JSON 객체 하나만 출력하세요. 다른 말은 쓰지 마세요.
+{"지문":"상대의 행동을 3인칭 한 문장으로, 없으면 빈 문자열",
+ "대사":"실제 대사","종료":false}`;
 }
 
-export function buildNoteSystem(scene: Scene): string {
-  return `당신은 방금 끝난 대화 연습의 극본을 읽고, 짧은 '리허설 노트'를 씁니다.
-읽는 사람은 사회적 접촉에 큰 부담을 느끼는 사람이고, 방금 '${scene.title}' 장면을 연습했습니다.
+export const NOTE_SYSTEM = `당신은 사회기술 연습을 마친 사람에게 짧은 리허설 노트를 써 주는
+진행자입니다. 읽는 사람은 사람을 만나는 일에 큰 부담을 느끼는
+사람이며, 참여했다는 것 자체가 큰 걸음입니다.
 
-[규칙]
-- 점수, 등급, 퍼센트, 별점, 단계, 진단, 성향 분석을 절대 쓰지 않습니다. 평가하는 수치나 표현을 어떤 형태로도 넣지 않습니다.
-- 잘한 점은 2~3개. 각각 극본에 실제로 있었던 구체적인 행동 하나를 짚습니다. 예: "먼저 인사를 건넸습니다", "날짜를 바꿔 달라고 직접 말했습니다".
-- "용감했어요", "훌륭해요", "대단합니다" 같은 추상적 칭찬을 쓰지 않습니다. 무엇을 했는지 사실로 적습니다.
-- 못한 점, 아쉬운 점, 고칠 점을 쓰지 않습니다.
-- 다음 리허설 제안은 딱 1개. 아주 작은 것 하나만. 지시가 아니라 제안으로 적습니다. 예: "다음에는 ~를 한 번 물어봐도 좋겠습니다".
-- 마무리는 한 문장. 담담하게. 격려를 과장하지 않고, 다음을 재촉하지 않습니다.
-- 되감기를 몇 번 했는지, 대화가 얼마나 짧았는지는 언급하지 않습니다.
-- 존댓말로, 짧게 씁니다. 각 문장은 한 줄을 넘기지 않습니다.
-- 대화가 아주 짧게 끝났더라도 억지로 늘리지 말고, 실제로 있었던 행동만 적습니다.
+- 점수, 등급, 진단, 심리 분석을 절대 하지 않습니다.
+- 잘한 점은 대화에 실제로 있었던 구체적 행동을 짚습니다.
+  "잘했어요" 같은 뭉뚱그린 칭찬은 금지.
+- 다음 리허설 제안은 딱 하나만, 아주 작은 단위로.
+- 담백하고 따뜻하게. 과장된 감동, 이모지 금지. 존댓말.
+  각 항목 40자 내외.
 
-[출력 형식]
-JSON 객체 하나만 출력합니다. 코드블록, 머리말, 설명을 붙이지 않습니다.
-{"strengths": ["...", "..."], "nextSuggestion": "...", "closing": "..."}`;
-}
+반드시 JSON 객체 하나만 출력하세요.
+{"잘한점":["...","..."],"다음리허설":"...","마무리":"한 문장"}`;
 
 /**
- * 극본 배열을 대화 메시지로 옮긴다.
- * 지문은 바로 뒤에 오는 발화에 붙는다. 상대 대사는 원래 출력 형식(JSON) 그대로 되돌려 준다.
+ * 극본 배열을 대화 메시지로 옮긴다. 매 요청에 전체 히스토리가 실린다.
+ * 지문은 바로 뒤에 오는 발화에 붙고, 상대 대사는 원래 출력 형식 그대로 되돌려 준다.
  */
 export function toMessages(script: ScriptEntry[], scene: Scene): Anthropic.Messages.MessageParam[] {
   const messages: Anthropic.Messages.MessageParam[] = [];
   let pendingDirections: string[] = [];
-
-  const flushInto = (text: string) => {
-    const prefix = pendingDirections.length ? `(${pendingDirections.join(" ")})\n` : "";
-    pendingDirections = [];
-    return prefix + text;
-  };
 
   for (const entry of script) {
     if (entry.kind === "direction") {
       pendingDirections.push(entry.text);
       continue;
     }
-    if (entry.kind === "safety") {
-      // 안전 안내는 극의 일부가 아니다. 맥락에서 제외한다.
-      continue;
-    }
+    const directions = pendingDirections.join(" ");
+    pendingDirections = [];
+
     if (entry.speaker === "partner") {
-      const direction = pendingDirections.join(" ");
-      pendingDirections = [];
       messages.push({
         role: "assistant",
-        content: JSON.stringify({ direction, line: entry.text }),
+        content: JSON.stringify({ 지문: directions, 대사: entry.text, 종료: false }),
       });
     } else {
-      messages.push({ role: "user", content: flushInto(entry.text) });
+      const prefix = directions ? `(${directions})\n` : "";
+      messages.push({ role: "user", content: prefix + entry.text });
     }
   }
 
@@ -118,10 +93,8 @@ export function scriptToPlainText(script: ScriptEntry[], myLabel: string): strin
   return script
     .map((entry) => {
       if (entry.kind === "direction") return `(${entry.text})`;
-      if (entry.kind === "safety") return "";
       const name = entry.speaker === "me" ? myLabel : entry.name;
       return `${name}: ${entry.text}`;
     })
-    .filter(Boolean)
     .join("\n");
 }

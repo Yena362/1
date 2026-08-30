@@ -1,6 +1,7 @@
 "use client";
 
 import Composer from "./Composer";
+import CurtainCall from "./CurtainCall";
 import ScriptView from "./ScriptView";
 import TakeCounter from "./TakeCounter";
 import GhostLight from "@/components/GhostLight";
@@ -15,7 +16,7 @@ export default function StageScreen({
   scene: Scene;
   onFinish: (script: ScriptEntry[]) => void;
 }) {
-  const { script, take, draft, setDraft, status, speak, rewind, retry, canRewind } =
+  const { script, take, draft, setDraft, status, ended, speak, rewind, retry, canRewind } =
     useRehearsal(scene);
 
   return (
@@ -30,17 +31,25 @@ export default function StageScreen({
 
         <ScriptView script={script} waiting={status === "waiting"} />
 
-        <Composer
-          draft={draft}
-          onDraftChange={setDraft}
-          onSpeak={speak}
-          onRewind={rewind}
-          onFinish={() => onFinish(script)}
-          canRewind={canRewind}
-          canSpeak={draft.trim().length > 0 && status !== "waiting"}
-          failed={status === "failed"}
-          onRetry={retry}
-        />
+        {ended ? (
+          <CurtainCall
+            onOpenNote={() => onFinish(script)}
+            onRewind={rewind}
+            canRewind={canRewind}
+          />
+        ) : (
+          <Composer
+            draft={draft}
+            onDraftChange={setDraft}
+            onSpeak={speak}
+            onRewind={rewind}
+            onFinish={() => onFinish(script)}
+            canRewind={canRewind}
+            waiting={status === "waiting"}
+            failed={status === "failed"}
+            onRetry={retry}
+          />
+        )}
       </div>
     </Sheet>
   );

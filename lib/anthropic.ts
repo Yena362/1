@@ -33,9 +33,43 @@ export function extractJson(raw: string): unknown | null {
   }
 }
 
-export function textOf(content: Anthropic.Messages.ContentBlock[]): string {
+function textOf(content: Anthropic.Messages.ContentBlock[]): string {
   return content
     .map((block) => (block.type === "text" ? block.text : ""))
     .join("")
     .trim();
+}
+
+/**
+ * JSON 응답을 받아 shape까지 검사한다. 파싱이나 검사에 실패하면 딱 한 번 다시 부른다.
+ * 시스템 프롬프트는 그대로 두고 같은 요청을 반복한다.
+ */
+export async function askForJson<T>({
+  system,
+  messages,
+  maxTokens,
+  temperature,
+  shape,
+}: {
+  system: string;
+  messages: Anthropic.Messages.MessageParam[];
+  maxTokens: number;
+  temperature: number;
+  shape: (value: unknown) => T | null;
+}): Promise<T | null> {
+  const anthropic = getAnthropic();
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await anthropic.messages.create({
+      model: MODEL,
+      max_tokens: maxTokens,
+      temperature,
+      system,
+      messages,
+    });
+    const parsed = shape(extractJson(textOf(response.content)));
+    if (parsed) return parsed;
+  }
+
+  return null;
 }

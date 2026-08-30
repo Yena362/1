@@ -19,6 +19,7 @@ export function useRehearsal(scene: Scene) {
   const [take, setTake] = useState(1);
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<Status>("idle");
+  const [ended, setEnded] = useState(false);
 
   // 진행 중인 요청을 되감기가 무효화할 수 있게 하는 표식
   const requestIdRef = useRef(0);
@@ -48,10 +49,6 @@ export function useRehearsal(scene: Scene) {
 
         setScript((prev) => {
           const added: ScriptEntry[] = [];
-          if (data.safety) {
-            added.push({ id: nextId(), kind: "safety", text: data.line });
-            return [...prev, ...added];
-          }
           if (data.direction) {
             added.push({ id: nextId(), kind: "direction", text: data.direction });
           }
@@ -64,8 +61,9 @@ export function useRehearsal(scene: Scene) {
           });
           return [...prev, ...added];
         });
+        setEnded(data.ended === true);
         setStatus("idle");
-      } catch (error) {
+      } catch {
         if (controller.signal.aborted || requestId !== requestIdRef.current) return;
         setStatus("failed");
       }
@@ -86,7 +84,7 @@ export function useRehearsal(scene: Scene) {
 
   const speak = useCallback(() => {
     const text = draft.trim();
-    if (!text || status === "waiting") return;
+    if (!text || status === "waiting" || ended) return;
     const mine: ScriptEntry = {
       id: nextId(),
       kind: "line",
@@ -98,7 +96,7 @@ export function useRehearsal(scene: Scene) {
     setScript(next);
     setDraft("");
     void askPartner(next);
-  }, [askPartner, draft, script, status]);
+  }, [askPartner, draft, ended, script, status]);
 
   const retry = useCallback(() => {
     if (status !== "failed") return;
@@ -116,8 +114,9 @@ export function useRehearsal(scene: Scene) {
   const canRewind = lastMineIndex !== -1;
 
   /**
-   * 마지막 내 대사와 그 뒤에 붙은 반응을 함께 걷어내고,
+   * 마지막 내 대사와 그에 대한 상대 응답을 함께 걷어내고,
    * 그 말을 입력창에 되돌려 놓는다. 고쳐 말할 수 있게.
+   * 장면이 닫힌 뒤에도 되감을 수 있다.
    */
   const rewind = useCallback(() => {
     if (lastMineIndex === -1) return;
@@ -129,7 +128,8 @@ export function useRehearsal(scene: Scene) {
     setDraft(entry.kind === "line" ? entry.text : "");
     setTake((value) => value + 1);
     setStatus("idle");
+    setEnded(false);
   }, [lastMineIndex, script]);
 
-  return { script, take, draft, setDraft, status, speak, rewind, retry, canRewind };
+  return { script, take, draft, setDraft, status, ended, speak, rewind, retry, canRewind };
 }

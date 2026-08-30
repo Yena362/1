@@ -1,14 +1,30 @@
 import { NextResponse } from "next/server";
-import { extractJson, getAnthropic, MODEL, textOf } from "@/lib/anthropic";
-import { buildStageSystem, SAFETY_FALLBACK, toMessages } from "@/lib/prompts";
+import { askForJson } from "@/lib/anthropic";
+import { buildStageSystem, toMessages } from "@/lib/prompts";
 import { getScene } from "@/lib/scenes";
 import type { RehearseRequest, RehearseResponse, ScriptEntry } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type ModelTurn = { 지문?: unknown; 대사?: unknown; 종료?: unknown };
+
+/** 대사가 비어 있으면 실패로 본다. 지문과 종료는 없어도 채워 넣는다. */
+function shapeTurn(value: unknown): RehearseResponse | null {
+  if (!value || typeof value !== "object") return null;
+  const turn = value as ModelTurn;
+
+  const line = typeof turn.대사 === "string" ? turn.대사.trim() : "";
+  if (!line) return null;
+
+  const rawDirection = typeof turn.지문 === "string" ? turn.지문.trim() : "";
+  const direction = rawDirection ? rawDirection.replace(/^\(|\)$/g, "").trim() : undefined;
+
+  return { direction: direction || undefined, line, ended: turn.종료 === true };
+}
+
 /**
- * 무상태 라우트. 클라이언트가 매번 극본 전체를 보내고,
+ * 무상태 라우트. 클라이언트가 매 요청에 전체 대화 히스토리를 보내고,
  * 응답 후 서버에는 아무것도 남지 않는다. 요청 본문을 로그로 남기지 않는다.
  */
 export async function POST(request: Request) {
@@ -27,37 +43,20 @@ export async function POST(request: Request) {
   const script: ScriptEntry[] = Array.isArray(body.script) ? body.script : [];
 
   try {
-    const response = await getAnthropic().messages.create({
-      model: MODEL,
-      max_tokens: 400,
-      temperature: 0.8,
+    const turn = await askForJson({
       system: buildStageSystem(scene),
       messages: toMessages(script, scene),
+      maxTokens: 400,
+      temperature: 0.8,
+      shape: shapeTurn,
     });
 
-    const raw = textOf(response.content);
-    const parsed = extractJson(raw) as Partial<RehearseResponse> | null;
-
-    if (parsed?.safety === true) {
-      const payload: RehearseResponse = {
-        line: typeof parsed.line === "string" && parsed.line.trim() ? parsed.line.trim() : SAFETY_FALLBACK,
-        safety: true,
-      };
-      return NextResponse.json(payload, { headers: { "cache-control": "no-store" } });
+    // 두 번 불러도 JSON이 아니면 무대에 안내를 띄운다.
+    if (!turn) {
+      return NextResponse.json({ error: "unparseable" }, { status: 502 });
     }
 
-    const line = typeof parsed?.line === "string" && parsed.line.trim() ? parsed.line.trim() : raw;
-    if (!line) {
-      return NextResponse.json({ error: "empty_response" }, { status: 502 });
-    }
-
-    const direction =
-      typeof parsed?.direction === "string" && parsed.direction.trim()
-        ? parsed.direction.trim().replace(/^\(|\)$/g, "")
-        : undefined;
-
-    const payload: RehearseResponse = { direction, line };
-    return NextResponse.json(payload, { headers: { "cache-control": "no-store" } });
+    return NextResponse.json(turn, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     // 대화 내용은 절대 로그에 남기지 않는다. 실패 사실만 남긴다.
     console.error("[rehearse] request failed:", error instanceof Error ? error.message : "unknown");

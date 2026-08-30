@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Button from "@/components/Button";
+import { PARTNER_UNAVAILABLE } from "@/lib/types";
 
 export default function Composer({
   draft,
@@ -10,7 +11,7 @@ export default function Composer({
   onRewind,
   onFinish,
   canRewind,
-  canSpeak,
+  waiting,
   failed,
   onRetry,
 }: {
@@ -20,7 +21,7 @@ export default function Composer({
   onRewind: () => void;
   onFinish: () => void;
   canRewind: boolean;
-  canSpeak: boolean;
+  waiting: boolean;
   failed: boolean;
   onRetry: () => void;
 }) {
@@ -38,7 +39,7 @@ export default function Composer({
     <div className="hairline-top bg-base px-gutter pb-[calc(16px+env(safe-area-inset-bottom))] pt-4">
       {failed && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-caption text-ink2">지금은 상대가 답하지 못했습니다.</p>
+          <p className="text-caption text-ink2">{PARTNER_UNAVAILABLE}</p>
           <button
             type="button"
             onClick={onRetry}
@@ -49,6 +50,7 @@ export default function Composer({
         </div>
       )}
 
+      {/* 대기 중에도 입력창은 절대 잠기지 않는다. 미리 적어 둘 수 있어야 한다. */}
       <textarea
         ref={textareaRef}
         value={draft}
@@ -65,7 +67,12 @@ export default function Composer({
         <Button variant="secondary" onClick={onFinish} className="shrink-0">
           여기서 끝
         </Button>
-        <Button variant="primary" onClick={onSpeak} disabled={!canSpeak} className="flex-1">
+        <Button
+          variant="primary"
+          onClick={onSpeak}
+          disabled={draft.trim().length === 0 || waiting}
+          className="flex-1"
+        >
           말하기
         </Button>
       </div>
